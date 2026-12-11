@@ -1,0 +1,245 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Simulador de Sistemas de Colas (M/M/1 y M/M/2)</title><style>
+:root{--bg:#F5F7FA;--c:#FFFFFF;--p:#345678;--s:#7895B2;--l:#DCE8F2;--b:#D8DEE6;--t:#263238;--t2:#64748B}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font-family:'Segoe UI',Arial,sans-serif;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header{background:var(--l);border-bottom:1px solid var(--b);padding:22px 0}
+h1{margin:0 0 4px;font-size:1.65rem;color:var(--p)}header p{margin:2px 0;color:var(--t2)}header .sub{color:var(--t);font-weight:600}
+.tabs{display:flex;gap:6px;margin-top:16px;position:relative;flex-wrap:wrap;border-bottom:1px solid var(--b)}
+.tab{background:none;border:0;padding:11px 16px;font:inherit;font-weight:600;color:var(--t2);cursor:pointer}.tab.on{color:var(--p);border-bottom:3px solid var(--p);margin-bottom:-1px}
+.panel{display:none;padding-top:16px}.panel.on{display:block}h2{color:var(--p);font-size:1.25rem;margin:8px 0 12px}h3{margin:0 0 12px;font-size:1rem;color:var(--p)}
+.card{background:var(--c);border:1px solid var(--b);border-radius:8px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(38,50,56,.07)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}label{display:flex;flex-direction:column;gap:5px;font-size:.88rem;color:var(--t2)}
+input{padding:8px 10px;border:1px solid var(--b);border-radius:6px;font:inherit;color:var(--t);background:#fff}input:disabled{background:var(--bg)}
+.btns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.btn{background:var(--p);color:#fff;border:1px solid var(--p);padding:9px 18px;border-radius:6px;font:inherit;cursor:pointer}.btn.sec{background:#fff;color:var(--p)}.btn:hover{background:var(--s);border-color:var(--s);color:#fff}
+.status{padding:10px 14px;border-radius:6px;border:1px solid;margin-bottom:16px;font-weight:600}.status.ok{background:#E4F1E7;color:#2E6B3F;border-color:#BFDCC7}.status.warn{background:#FBEFD5;color:#8A5A00;border-color:#EBD39B}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:16px}
+.kpi{background:var(--c);border:1px solid var(--b);border-radius:8px;padding:14px;box-shadow:0 1px 3px rgba(38,50,56,.07)}.kpi span{display:block;font-size:.85rem;color:var(--t2)}.kpi b{display:block;font-size:1.6rem;color:var(--p);margin:4px 0}.kpi small{color:var(--t2);font-size:.78rem}
+canvas{display:block;width:100%}.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}.charts .card{margin:0}.charts .wide{grid-column:1/3}.charts+.card,.card+.card{margin-top:16px}
+.tw{max-height:430px;overflow:auto;border:1px solid var(--b);border-radius:6px}table{border-collapse:collapse;width:100%;font-size:.84rem;white-space:nowrap}
+th{position:sticky;top:0;background:var(--l);color:var(--p);padding:8px 10px;text-align:right;border-bottom:1px solid var(--b)}td{padding:6px 10px;text-align:right;border-bottom:1px solid #EDF0F4}tbody tr:nth-child(even){background:#F1F4F8}
+th:first-child,td:first-child{text-align:center}
+footer{margin-top:24px;border-top:1px solid var(--b);padding:16px 0 28px;color:var(--t2);font-size:.85rem;text-align:center}footer p{margin:3px 0}
+@media(max-width:720px){.charts{grid-template-columns:1fr}.charts .wide{grid-column:auto}h1{font-size:1.3rem}}
+
+.tab.on{border-bottom:0;margin-bottom:0}#ind{position:absolute;bottom:-1px;height:3px;background:var(--p);transition:left .25s,width .25s}
+.kpi{animation:up .45s ease both}@keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.kpi{animation:none}#ind{transition:none}}
+</style></head><body>
+<header><div class="wrap"><h1>Simulador de Sistemas de Colas (M/M/1 y M/M/2)</h1><p class="sub">Redes y Simulación — 3er Parcial</p><p>Simulación de eventos discretos con distribución exponencial.</p><p>Marco Antonio Ceballos Vargas · Boleta: 2025600422</p></div></header>
+<nav class="wrap tabs"><button class="tab" data-m="mm1" onclick="switchTab('mm1')">Simulación 1: 1 Servidor (M/M/1)</button><button class="tab" data-m="mm2" onclick="switchTab('mm2')">Simulación 2: 2 Servidores (M/M/2)</button><span id="ind"></span></nav>
+<main class="wrap" id="app"></main>
+<footer><div class="wrap"><p>Generación exponencial: T = −(1 / tasa) × ln(1 − R) × 60 minutos.</p><p>Marco Antonio Ceballos Vargas | 2025600422 | Redes y Simulación | 3er Parcial.</p></div></footer>
+<script>
+const DEF={mm1:{n:200,lam:25,mu:15},mm2:{n:100,lam:10,mu:6}};
+const META={mm1:{t:'Simulación 1: 1 Servidor (M/M/1)',nl:'Número de clientes (N)',u:'clientes/hora'},mm2:{t:'Simulación 2: 2 Servidores (M/M/2)',nl:'Número de camiones o clientes (N)',u:'camiones/hora'}};
+let lastData={mm1:[],mm2:[]};const stats={};
+const BOM='\uFEFF';
+function expMin(ratePerHour){
+    let r=Math.random();
+    if(r>=0.999999){r=0.999999;}
+    const t=-(1/ratePerHour)*Math.log(1-r)*60;
+    return{r,t};
+}
+function fmt(v,dec=2){return Number(v).toFixed(dec);}
+function runMM1(N,lam,mu){
+    let horaLlegada=0,finAnterior=0,sw=0,ss=0,sv=0,si=0,mx=0,ne=0;const d=[];
+    for(let id=1;id<=N;id++){
+        const a=expMin(lam);                              // Paso 1
+        horaLlegada=horaLlegada+a.t;                      // Paso 2
+        const inicio=Math.max(horaLlegada,finAnterior);   // Paso 3
+        const wq=inicio-horaLlegada;                      // Paso 4
+        const ocioso=Math.max(0,inicio-finAnterior);      // Paso 5
+        const serv=expMin(mu);                            // Paso 6
+        const fin=inicio+serv.t;                          // Paso 7
+        const ws=fin-horaLlegada;                         // Paso 8
+        sw+=wq;sv+=serv.t;ss+=ws;si+=ocioso;              // Paso 9
+        if(wq>mx)mx=wq;
+        if(wq>0.0001)ne++;
+        finAnterior=fin;                                  // Paso 10
+        d.push({id,r1:a.r,inter:a.t,llegada:horaLlegada,inicio,wq,r2:serv.r,serv:serv.t,fin,ws,ocioso});
+    }
+    const tot=finAnterior||1,rho=lam/mu;
+    return{data:d,st:{N,lam,mu,rho,wq:sw/N,ws:ss/N,sv:sv/N,svT:60/mu,tot,util:(sv/tot)*100,ocio:si,ne,pct:(ne/N)*100,mx}};
+}
+function runMM2(N,lam,mu){
+    let horaLlegada=0,finS1=0,finS2=0,servS1=0,servS2=0,countS1=0,countS2=0,sw=0,ss=0,mx=0,ne=0;const d=[];
+    for(let id=1;id<=N;id++){
+        const a=expMin(lam);
+        horaLlegada=horaLlegada+a.t;
+        let servidor,inicio;
+        if(finS1<=finS2){servidor=1;inicio=Math.max(horaLlegada,finS1);}
+        else{servidor=2;inicio=Math.max(horaLlegada,finS2);}
+        const wq=inicio-horaLlegada;
+        const serv=expMin(mu);
+        const fin=inicio+serv.t;
+        const ws=fin-horaLlegada;
+        if(servidor===1){finS1=fin;servS1+=serv.t;countS1++;}
+        else{finS2=fin;servS2+=serv.t;countS2++;}
+        sw+=wq;ss+=ws;
+        if(wq>mx)mx=wq;
+        if(wq>0.0001)ne++;
+        d.push({id,r1:a.r,inter:a.t,llegada:horaLlegada,servidor,inicio,wq,r2:serv.r,serv:serv.t,fin,ws});
+    }
+    const tiempoTotal=Math.max(finS1,finS2)||1;
+    const utilS1=(servS1/tiempoTotal)*100,utilS2=(servS2/tiempoTotal)*100,utilGlobal=((servS1+servS2)/(2*tiempoTotal))*100;
+    return{data:d,st:{N,lam,mu,rho:lam/(2*mu),wq:sw/N,ws:ss/N,tot:tiempoTotal,u1:utilS1,u2:utilS2,ug:utilGlobal,c1:countS1,c2:countS2,a1:servS1,a2:servS2,ne,pct:(ne/N)*100,mx}};
+}
+const HEAD={mm1:['Cliente','R₁ (Llegada)','T. entre llegadas','Hora llegada','Inicio servicio','Espera cola (Wq)','R₂ (Servicio)','T. servicio','Fin servicio','T. sistema (Ws)','T. ocioso'],
+mm2:['#','R₁','T. entre llegadas','Hora llegada','Servidor asignado','Inicio servicio','Espera cola (Wq)','R₂','T. servicio','Fin servicio','T. sistema (Ws)']};
+function rowOf(m,x,csv){
+    return m==='mm1'?[x.id,fmt(x.r1,4),fmt(x.inter),fmt(x.llegada),fmt(x.inicio),fmt(x.wq),fmt(x.r2,4),fmt(x.serv),fmt(x.fin),fmt(x.ws),fmt(x.ocioso)]
+    :[x.id,fmt(x.r1,4),fmt(x.inter),fmt(x.llegada),(csv?'Servidor_':'Servidor ')+x.servidor,fmt(x.inicio),fmt(x.wq),fmt(x.r2,4),fmt(x.serv),fmt(x.fin),fmt(x.ws)];
+}
+function exportCSV(type){
+    const d=lastData[type];if(!d.length)return;
+    const h=type==='mm1'?'Cliente,R1,Tiempo_Entre_Llegadas,Hora_Llegada,Inicio_Servicio,Espera_Cola_Wq,R2,Tiempo_Servicio,Fin_Servicio,Tiempo_Sistema_Ws,Tiempo_Ocioso'
+    :'Camion,R1,Tiempo_Entre_Llegadas,Hora_Llegada,Servidor,Inicio_Servicio,Espera_Cola_Wq,R2,Tiempo_Servicio,Fin_Servicio,Tiempo_Sistema_Ws';
+    const txt=BOM+h+'\r\n'+d.map(x=>rowOf(type,x,true).join(',')).join('\r\n');
+    const blob=new Blob([txt],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=type==='mm1'?'Simulacion_MM1.csv':'Simulacion_MM2.csv';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function kpiList(m){
+    const s=stats[m],h=v=>fmt(v/60,4)+' h';
+    const c=[{l:'Espera promedio en cola (Wq)',v:s.wq,d:2,u:' min',x:h(s.wq)},{l:'Tiempo promedio en el sistema (Ws)',v:s.ws,d:2,u:' min',x:h(s.ws)}];
+    if(m==='mm1')return c.concat([
+        {l:'Tiempo promedio de servicio',v:s.sv,d:2,u:' min',x:'Teórico: '+fmt(s.svT)+' min ('+h(s.svT)+')'},
+        {l:'Utilización simulada',v:s.util,d:2,u:' %',x:'Teórica ρ = '+fmt(s.rho*100)+' % · Ocioso total: '+fmt(s.ocio)+' min'},
+        {l:'Clientes que esperaron',v:s.ne,d:0,u:'',x:fmt(s.pct)+' % de '+s.N+' clientes'},
+        {l:'Espera máxima registrada',v:s.mx,d:2,u:' min',x:h(s.mx)+' · Duración: '+fmt(s.tot)+' min ('+h(s.tot)+')'}]);
+    return c.concat([
+        {l:'Servidor 1: utilización',v:s.u1,d:2,u:' %',x:s.c1+' clientes atendidos · Activo: '+fmt(s.a1)+' min ('+h(s.a1)+')'},
+        {l:'Servidor 2: utilización',v:s.u2,d:2,u:' %',x:s.c2+' clientes atendidos · Activo: '+fmt(s.a2)+' min ('+h(s.a2)+')'},
+        {l:'Camiones que esperaron',v:s.ne,d:0,u:'',x:fmt(s.pct)+' % de '+s.N+' camiones'},
+        {l:'Espera máxima registrada',v:s.mx,d:2,u:' min',x:h(s.mx)+' · Duración: '+fmt(s.tot)+' min · Util. global: '+fmt(s.ug)+' %'}]);
+}
+function statusOf(m){const s=stats[m],e=s.rho<1;return{ok:e,t:(e?'Sistema estable':'Sistema congestionado')+' (ρ = '+fmt(s.rho*100)+' % '+(e?'< 100 %':'≥ 100 %')+')'};}
+function tableOf(m){const d=lastData[m];return '<table><thead><tr>'+HEAD[m].map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+d.map(x=>'<tr>'+rowOf(m,x).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
+function panelHTML(m,ch){
+    const d=DEF[m],M=META[m];
+    return '<section class="panel" id="p-'+m+'"><h2>'+M.t+'</h2>'
+    +'<div class="card"><h3>Parámetros de entrada</h3><div class="grid">'
+    +'<label>'+M.nl+'<input type="number" id="'+m+'-n" min="5" max="2000" step="1" value="'+d.n+'"></label>'
+    +'<label>Tasa de llegada (λ), '+M.u+'<input type="number" id="'+m+'-lam" min="0.1" step="0.5" value="'+d.lam+'"></label>'
+    +'<label>Tasa de servicio (μ), '+M.u+(m==='mm2'?' por servidor':'')+'<input type="number" id="'+m+'-mu" min="0.1" step="0.5" value="'+d.mu+'"></label>'
+    +(m==='mm2'?'<label>Número de servidores<input type="number" value="2" disabled></label>':'')
+    +'</div><div class="btns"><button class="btn" onclick="run(\''+m+'\')">Simular de nuevo</button><button class="btn sec" onclick="exportCSV(\''+m+'\')">Exportar CSV</button></div></div>'
+    +'<div id="'+m+'-st" class="status"></div><div id="'+m+'-k" class="kpis"></div>'+ch
+    +'<div class="card"><h3>Tabla detallada de la simulación (tiempos en minutos)</h3><div class="tw" id="'+m+'-t"></div></div></section>';
+}
+function run(m){
+    const el=k=>document.getElementById(m+'-'+k);
+    const g=(k,mn,mx)=>{let v=parseFloat(el(k).value);if(isNaN(v))v=DEF[m][k];v=Math.min(mx,Math.max(mn,v));if(k==='n')v=Math.round(v);el(k).value=v;return v;};
+    const n=g('n',5,2000),lam=g('lam',0.1,1e9),mu=g('mu',0.1,1e9);
+    const r=m==='mm1'?runMM1(n,lam,mu):runMM2(n,lam,mu);
+    lastData[m]=r.data;stats[m]=r.st;render(m);
+}
+function axes(c,L,T,pw,ph,ymax,fy,xl,yl){
+    c.font='11px Segoe UI,Arial,sans-serif';c.fillStyle='#64748B';c.strokeStyle='#E3E8EE';c.lineWidth=1;c.textAlign='right';
+    for(let i=0;i<=5;i++){const y=T+ph-ph*i/5;c.beginPath();c.moveTo(L,y);c.lineTo(L+pw,y);c.stroke();c.fillText(fy(ymax*i/5),L-6,y+4);}
+    c.save();c.translate(12,T+ph/2);c.rotate(-Math.PI/2);c.textAlign='center';c.fillText(yl,0,0);c.restore();
+    c.textAlign='center';c.fillText(xl,L+pw/2,T+ph+38);
+}
+function plotLines(c,d,L,T,pw,ph,ymax,p){
+    const n=d.length,k=Math.max(1,Math.ceil(n*p)),X=i=>L+(n===1?pw/2:pw*i/(n-1)),Y=v=>T+ph-ph*v/ymax;
+    [['wq','#D08A3C'],['ws','#345678']].forEach(([key,col])=>{c.beginPath();c.strokeStyle=col;c.lineWidth=1.6;for(let i=0;i<k;i++){const x=X(i),y=Y(d[i][key]);if(i)c.lineTo(x,y);else c.moveTo(x,y);}c.stroke();});
+    c.fillStyle='#64748B';c.textAlign='center';const st=Math.max(1,Math.ceil(n/8));
+    for(let i=0;i<n;i+=st)c.fillText(d[i].id,X(i),T+ph+16);
+    return{X,Y};
+}
+function legend(c,x,y){
+    c.textAlign='left';c.font='12px Segoe UI,Arial,sans-serif';
+    [['Espera en cola (Wq)','#D08A3C'],['Tiempo en el sistema (Ws)','#345678']].forEach(([t,col],i)=>{const xx=x+i*170;c.fillStyle=col;c.fillRect(xx,y-8,14,4);c.fillStyle='#263238';c.fillText(t,xx+20,y-2);});
+}
+
+const charts=[];
+function prepareCanvas(cv){
+    const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;
+    const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return{c,w,h};
+}
+function registerChart(o){charts.push(o);}
+function refreshCharts(anim,m){
+    charts.forEach(o=>{
+        if(!o.cv.clientWidth||(m&&o.m!==m))return;
+        cancelAnimationFrame(o.raf);
+        if(!anim||!lastData[o.m].length){o.draw(o,1);return;}
+        const t0=performance.now(),f=t=>{const p=Math.min(1,(t-t0)/600);o.draw(o,p);if(p<1)o.raf=requestAnimationFrame(f);};
+        o.raf=requestAnimationFrame(f);
+    });
+}
+function initLineChart(id,m){
+    const cv=document.getElementById(id),o={cv,m,hv:null,draw:drawLine,g:null};registerChart(o);
+    cv.addEventListener('mousemove',e=>{
+        const d=lastData[m];if(!o.g||!d.length)return;const r=cv.getBoundingClientRect(),g=o.g;
+        const i=Math.round((e.clientX-r.left-g.L)/g.pw*(d.length-1));
+        o.hv=(i>=0&&i<d.length)?i:null;o.draw(o,1);
+    });
+    cv.addEventListener('mouseleave',()=>{o.hv=null;o.draw(o,1);});
+}
+function drawLine(o,p){
+    const d=lastData[o.m];if(!d.length)return;const{c,w,h}=prepareCanvas(o.cv);
+    const L=54,T=38,pw=w-L-16,ph=h-T-48,ymax=Math.max(1,...d.map(x=>Math.max(x.wq,x.ws)))*1.12;
+    axes(c,L,T,pw,ph,ymax,v=>fmt(v,ymax<10?1:0),o.m==='mm1'?'Número de cliente':'Número de camión','Tiempo (minutos)');
+    const q=plotLines(c,d,L,T,pw,ph,ymax,p);legend(c,L,20);o.g={L,pw};
+    if(o.hv!=null&&d[o.hv]){
+        const x=d[o.hv],px=q.X(o.hv);c.strokeStyle='#7895B2';c.beginPath();c.moveTo(px,T);c.lineTo(px,T+ph);c.stroke();
+        [['wq','#D08A3C'],['ws','#345678']].forEach(([k,col])=>{c.fillStyle=col;c.beginPath();c.arc(px,q.Y(x[k]),4,0,7);c.fill();});
+        const tx=[(o.m==='mm1'?'Cliente ':'Camión ')+x.id,'Wq: '+fmt(x.wq)+' min','Ws: '+fmt(x.ws)+' min'],bw=120,bx=Math.min(Math.max(px+10,L),w-bw-6),by=T+4;
+        c.fillStyle='#fff';c.strokeStyle='#D8DEE6';c.fillRect(bx,by,bw,56);c.strokeRect(bx,by,bw,56);c.fillStyle='#263238';c.textAlign='left';
+        tx.forEach((s,i)=>c.fillText(s,bx+8,by+16+i*16));
+    }
+}
+function initHistogram(id,m,key,col){registerChart({cv:document.getElementById(id),m,key,col,draw:drawHist});}
+function drawHist(o,p){
+    const d=lastData[o.m];if(!d.length)return;const{c,w,h}=prepareCanvas(o.cv),v=d.map(x=>x[o.key]);
+    const mn=Math.min(...v),mxv=Math.max(...v),bw=(mxv-mn)/14||1,f=new Array(14).fill(0);
+    v.forEach(x=>{f[Math.min(13,Math.floor((x-mn)/bw))]++;});
+    const L=54,T=16,pw=w-L-14,ph=h-T-52,ymax=Math.max(5,Math.ceil(Math.max(...f)/5)*5),b=pw/14;
+    axes(c,L,T,pw,ph,ymax,x=>Math.round(x),'Intervalo de tiempo (minutos)','Frecuencia');
+    c.fillStyle=o.col;c.textAlign='center';c.font='10px Segoe UI,Arial,sans-serif';
+    f.forEach((n,i)=>{const bh=ph*n/ymax*p;c.fillStyle=o.col;c.fillRect(L+i*b+1,T+ph-bh,b-2,bh);
+        if(i%(b<34?2:1)===0){c.fillStyle='#64748B';c.fillText(fmt(mn+i*bw,1),L+i*b+b/2,T+ph+15);}});
+}
+function initDonut(id,m){registerChart({cv:document.getElementById(id),m,draw:drawDonut});}
+function drawDonut(o,p){
+    const s=stats[o.m];if(!s)return;const{c,w,h}=prepareCanvas(o.cv),val=o.m==='mm1'?s.util:s.ug,pc=Math.min(100,Math.max(0,val));
+    const cx=w/2,cy=h/2-14,R=Math.min(w/2,h/2-24)-8,a0=-Math.PI/2;c.lineWidth=R*0.28;c.lineCap='butt';
+    c.strokeStyle='#DCE8F2';c.beginPath();c.arc(cx,cy,R*0.86,0,7);c.stroke();
+    c.strokeStyle='#345678';c.beginPath();c.arc(cx,cy,R*0.86,a0,a0+Math.PI*2*pc/100*p);c.stroke();
+    c.fillStyle='#263238';c.font='600 22px Segoe UI,Arial,sans-serif';c.textAlign='center';c.fillText(fmt(val,1)+' %',cx,cy+8);
+    c.font='12px Segoe UI,Arial,sans-serif';c.textAlign='left';const y=h-12;
+    c.fillStyle='#345678';c.fillRect(cx-130,y-9,12,10);c.fillStyle='#263238';c.fillText('Utilización: '+fmt(val,1)+' %',cx-114,y);
+    c.fillStyle='#DCE8F2';c.fillRect(cx+10,y-9,12,10);c.fillStyle='#263238';c.fillText('Disponible: '+fmt(Math.max(0,100-val),1)+' %',cx+26,y);
+}
+function countUp(el,to,dec,u){
+    const t0=performance.now(),f=t=>{const p=Math.min(1,(t-t0)/700);el.textContent=p<1?fmt(to*p,dec)+u:fmt(to,dec)+u;if(p<1)requestAnimationFrame(f);};requestAnimationFrame(f);
+}
+function renderKpis(m){
+    const k=kpiList(m),box=document.getElementById(m+'-k');
+    box.innerHTML=k.map(x=>'<div class="kpi"><span>'+x.l+'</span><b>'+fmt(x.v,x.d)+x.u+'</b><small>'+x.x+'</small></div>').join('');
+    box.querySelectorAll('b').forEach((b,i)=>countUp(b,k[i].v,k[i].d,k[i].u));
+}
+function setStatus(m){const st=statusOf(m),e=document.getElementById(m+'-st');e.className='status '+(st.ok?'ok':'warn');e.textContent=st.t;}
+function render(m){
+    setStatus(m);renderKpis(m);document.getElementById(m+'-t').innerHTML=tableOf(m);refreshCharts(true,m);
+}
+function moveIndicator(){
+    const a=document.querySelector('.tab.on'),i=document.getElementById('ind');if(!a)return;i.style.left=a.offsetLeft+'px';i.style.width=a.offsetWidth+'px';
+}
+function switchTab(m){
+    document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+m));
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.m===m));
+    moveIndicator();refreshCharts(true,m);
+}
+document.addEventListener('DOMContentLoaded',()=>{
+    const ch=m=>'<div class="charts"><div class="card wide"><h3>Evolución de Wq y Ws por '+(m==='mm1'?'cliente':'camión')+'</h3><canvas id="'+m+'-c1" style="height:320px"></canvas></div>'
+    +'<div class="card"><h3>'+(m==='mm1'?'Utilización del servidor':'Utilización global de los servidores')+'</h3><canvas id="'+m+'-c2" style="height:280px"></canvas></div>'
+    +'<div class="card"><h3>Distribución del tiempo de espera en cola (Wq)</h3><canvas id="'+m+'-c3" style="height:280px"></canvas></div>'
+    +'<div class="card wide"><h3>Distribución del tiempo total en el sistema (Ws)</h3><canvas id="'+m+'-c4" style="height:280px"></canvas></div></div>';
+    document.getElementById('app').innerHTML=panelHTML('mm1',ch('mm1'))+panelHTML('mm2',ch('mm2'));
+    ['mm1','mm2'].forEach(m=>{initLineChart(m+'-c1',m);initDonut(m+'-c2',m);initHistogram(m+'-c3',m,'wq','#D08A3C');initHistogram(m+'-c4',m,'ws','#345678');});
+    run('mm1');run('mm2');switchTab('mm1');
+    let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{moveIndicator();refreshCharts(false);},120);});
+});
+</script></body></html>
